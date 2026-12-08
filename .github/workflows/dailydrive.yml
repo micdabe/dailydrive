@@ -69,3 +69,15 @@ jobs:
         if: env.SKIP_RUN != 'true'
         run: |
           npm start
+          
+      - name: Aggiorna automaticamente il Secret SPOTIFY_TOKENS
+        if: env.SKIP_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
+        run: |
+          if [ -f .spotify-token.json ]; then
+            gh secret set SPOTIFY_TOKENS --repo ${{ github.repository }} < .spotify-token.json
+            echo "✅ Secret SPOTIFY_TOKENS aggiornato con i nuovi token."
+          else
+            echo "⚠️ File .spotify-token.json non trovato, salto l'aggiornamento."
+          fi
