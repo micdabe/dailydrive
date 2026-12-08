@@ -103,6 +103,7 @@ function shuffle(array) {
 async function refreshTokenIfNeeded(spotifyApi, token) {
   if (!token.expires_at || Date.now() > token.expires_at - 5 * 60 * 1000) {
     console.log("🔄 Refreshing access token...");
+    const data = await spotifyApi.refreshAccessToken();
 
     // Update the token in memory
     token.access_token = data.body.access_token;
