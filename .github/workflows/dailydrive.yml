@@ -2,45 +2,70 @@ name: Esecuzione Giornaliera DailyDrive
 
 on:
   schedule:
-    # Questo comando fa girare lo script ogni giorno alle 05:00 del mattino (ora UTC)
-    # Corrisponde alle 07:00 italiane (o 06:00 quando c'è l'ora solare)
-    # - cron: '12 5 * * *'
+    # 02:56 UTC (03:56 ora solare / 04:56 ora legale italiana)
     - cron: '56 2 * * *'
-  workflow_dispatch: # Ti permette anche di farlo partire manualmente quando vuoi
+  workflow_dispatch:
 
 jobs:
   run-script:
     runs-on: ubuntu-latest
 
     steps:
-    # 1. Scarica il codice del repository sul server di GitHub
-    - name: Checkout repository
-      uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
-    # 2. Configura Node.js (visto che install.sh potrebbe richiederlo)
-    - name: Configura Node.js
-      uses: actions/setup-node@v6
-      with:
-        node-version: '24'
-        
-    # NUOVO STEP: Questo crea il file config.yaml prendendo il contenuto dai tuoi Secrets
-    - name: Crea il file config.yaml
-      run: |
-        echo "${{ secrets.CONFIG_CONTENUTO }}" > config.yaml
-        
-    # 4. NUOVO: Crea il file dei token per saltare il login (Verifica il nome esatto del file generato sul PC, es. .tokens.json)
-    - name: Crea il file dei token di autenticazione
-      run: |
-        echo '${{ secrets.SPOTIFY_TOKENS }}' > .spotify-token.json
-        
-    # 3. ESEGUE I COMANDI DELLE ISTRUZIONI
-    - name: Installa le dipendenze
-      run: |
-        chmod +x install.sh
-        ./install.sh
-        
-    # 4. Avvia lo script principale
-    # Nota: Verifica nel file README del progetto se per avviarlo serve "npm start", "node index.js" o altro.
-    - name: Avvia DailyDrive
-      run: |
-        npm start
+      - name: Verifica esecuzioni manuali recenti
+        id: check-manual
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          MANUAL_RUNS=$(gh api repos/${{ github.repository }}/actions/workflows/dailydrive.yml/runs?event=workflow_dispatch&status=success --jq '.workflow_runs[0].created_at')
+
+          if [ ! -z "$MANUAL_RUNS" ]; then
+            LAST_RUN_SEC=$(date -d "$MANUAL_RUNS" +%s)
+            CURRENT_SEC=$(date +%s)
+            DIFF_HOURS=$(( (CURRENT_SEC - LAST_RUN_SEC) / 3600 ))
+
+            if [ "${{ github.event_name }}" = "schedule" ] && [ $DIFF_HOURS -lt 12 ]; then
+              echo "Avviso: Lo script è già stato eseguito manualmente $DIFF_HOURS ore fa."
+              echo "SKIP_RUN=true" >> $GITHUB_ENV
+            else
+              echo "Nessuna esecuzione manuale recente rilevata."
+              echo "SKIP_RUN=false" >> $GITHUB_ENV
+            fi
+          else
+            echo "Nessuna run manuale trovata nello storico."
+            echo "SKIP_RUN=false" >> $GITHUB_ENV
+          fi
+
+      - name: Configura Node.js
+        if: env.SKIP_RUN != 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Crea il file config.yaml
+        if: env.SKIP_RUN != 'true'
+        run: |
+          cat << 'EOF' > config.yaml
+          ${{ secrets.CONFIG_CONTENUTO }}
+          EOF
+
+      - name: Crea il file dei token di autenticazione
+        if: env.SKIP_RUN != 'true'
+        run: |
+          cat << 'EOF' > .spotify-token.json
+          ${{ secrets.SPOTIFY_TOKENS }}
+          EOF
+          node -e "console.log('Chiavi trovate nel token:', Object.keys(JSON.parse(require('fs').readFileSync('.spotify-token.json', 'utf8'))))"
+
+      - name: Installa le dipendenze
+        if: env.SKIP_RUN != 'true'
+        run: |
+          chmod +x install.sh
+          ./install.sh
+
+      - name: Avvia DailyDrive
+        if: env.SKIP_RUN != 'true'
+        run: |
+          npm start
