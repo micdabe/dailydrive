@@ -19,7 +19,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          MANUAL_RUNS=$(gh api repos/${{ github.repository }}/actions/workflows/dailydrive.yml/runs?event=workflow_dispatch&status=success --jq '.workflow_runs[0].created_at')
+          MANUAL_RUNS=$(gh api "repos/${{ github.repository }}/actions/workflows/dailydrive.yml/runs?event=workflow_dispatch&status=success" --jq '.workflow_runs[0].created_at')
 
           if [ ! -z "$MANUAL_RUNS" ]; then
             LAST_RUN_SEC=$(date -d "$MANUAL_RUNS" +%s)
