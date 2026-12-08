@@ -101,9 +101,8 @@ function shuffle(array) {
  * the long-lived refresh token. You don't need to re-authenticate manually.
  */
 async function refreshTokenIfNeeded(spotifyApi, token) {
-  if (Date.now() > token.expires_at - 5 * 60 * 1000) {
+  if (!token.expires_at || Date.now() > token.expires_at - 5 * 60 * 1000) {
     console.log("🔄 Refreshing access token...");
-    const data = await spotifyApi.refreshAccessToken();
 
     // Update the token in memory
     token.access_token = data.body.access_token;
